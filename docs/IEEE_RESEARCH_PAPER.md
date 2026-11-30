@@ -26,11 +26,17 @@ Prediction of 30-day unplanned hospital readmissions is one of the most vital ch
 
 Conventional readmission risk forecasting methods rely largely on rule-based heuristics and manual clinical scoring instruments, such as the LACE Index (Length of stay, Acuity of admission, Comorbidity, Emergency department visits) or the HOSPITAL score [4]. While these classical instruments provide operational simplicity, they exhibit modest discriminative capability (frequently yielding c-statistics between 0.65 and 0.72) and fail to capture non-linear interactions across laboratory testing intensity, therapeutic adjustments, and physiological telemetry derangements [5].
 
+![Fig. 1. End-to-End System Workflow](figures/fig1_overall_workflow.png)
+*Fig. 1. End-to-End System Workflow of the MEDPULSE AI Clinical Intelligence Platform*
+
 With the recent maturation of supervised machine learning and natural language processing (NLP), modern computational models offer a transformative mechanism to ingest multi-dimensional clinical indicators and identify subtle pathological trajectories [6]. Clinical decision support systems (CDSS) can ingest high-dimensional electronic health indicators to generate automated, probabilistic forecasts of patient readmission [7]. Nevertheless, achieving reliable clinical adoption requires resolving four core challenges:
 1. **Severe Imbalance and High Confounding in Tabular Data**: Tabular clinical datasets exhibit inter-feature dependencies and skewed class distributions that frequently cause single-model architectures to overfit or under-perform [8].
 2. **Interpretability and Feature Attribution**: Healthcare professionals routinely reject "black-box" predictive outputs unless accompanied by clear, feature-level clinical explanations demonstrating *why* a given patient was flagged as high-risk [9].
 3. **Fragmentation of Telemetry and Documentation**: Physiological vital signs, laboratory text reports, and administrative admission data are typically isolated across non-interoperable subsystems rather than evaluated holistically [10].
 4. **Patient Health Literacy Gaps**: Post-discharge summaries saturated with complex Latin medical terminology (e.g., *leukocytosis*, *hyperglycemia*, *dyslipidemia*) hinder patient comprehension and self-management adherence [11].
+
+![Fig. 2. System Architecture](figures/fig2_system_architecture.png)
+*Fig. 2. Comprehensive Multi-Tier Architecture and Frontend-Backend Data Interaction*
 
 To address these compounding bottlenecks, this paper introduces **MEDPULSE AI**, an end-to-end, multi-tier healthcare intelligence platform that combines an ensemble Gradient Boosting readmission prediction engine with real-time hemodynamic telemetry surveillance, an algorithmic Emergency Severity Index (ESI) symptom triage system, and a PDF laboratory report NLP parser with plain-English terminology translation [12].
 
@@ -44,8 +50,6 @@ The principal contributions of this work are summarized as follows:
 - **Continuous Hemodynamic Vitals Surveillance & Anomaly Engine**: Implemented an automated physiological telemetry system monitoring Heart Rate, Blood Pressure (Systolic and Diastolic), Temperature, Oxygen Saturation ($\text{SpO}_2$), and Respiratory Rate against clinical thresholds (Tachycardia, Bradycardia, Stage 2 Hypertension, Hypertensive Emergency, Hypoxemia, Febrile states).
 - **Biomedical NLP Report Extraction & Layman Translation**: Engineered an in-memory PDF laboratory report parser that extracts nine core biomarkers (Hemoglobin, WBC, Platelets, Fasting Glucose, HbA1c, Creatinine, BUN, Cholesterol, LDL), validates results against physiological reference ranges, and translates clinical Latin jargon into patient-understandable summaries.
 - **Production-Quality Full-Stack Implementation**: Delivered a fully functional, decoupled architecture featuring a Python 3.13 / FastAPI asynchronous REST backend, an SQLAlchemy 2.0 ORM persistence layer, and a Next.js 14 App Router frontend featuring a custom Black (`#080808`) and Neon Pink (`#FF4D9D`) glassmorphic design system.
-
-The remainder of this paper is organized as follows: Section II reviews related literature in clinical outcome forecasting; Section III details the data preprocessing, mathematical model formulations, and system architecture; Section IV presents the experimental benchmark evaluation, confusion matrix analysis, and telemetry results; and Section V concludes the paper with directions for future clinical validation.
 
 ---
 
@@ -68,59 +72,17 @@ R. Pradhan et al. [10] examined multi-channel feature aggregation for clinical r
 
 K. Sattar et al. [11] projected a spatio-temporal fusion architecture for longitudinal patient telemetry. Their system demonstrated that combining continuous vital signs streams with baseline electronic health records reduced prediction error by up to 14.78%, proving that integrating continuous telemetry surveillance into admission risk engines prevents sudden out-of-hospital decompensation.
 
-From the literature, the authors observed that most published research either treats readmission prediction purely as an offline theoretical machine learning benchmark or confines its focus to single-model experiments. Furthermore, existing systems lack an integrated software platform that bridges predictive readmission modeling, continuous hemodynamic vitals telemetry, deterministic ESI triage, and biomedical document parsing into a unified, user-accessible clinical interface.
-
 ---
 
 ## III. METHODOLOGY
-The end-to-end operational methodology of MEDPULSE AI is illustrated in the architectural flow diagram in Fig. 1.
-
-```
-+---------------------------------------------------------------------------------------------------+
-|                                      MEDPULSE AI PIPELINE                                         |
-+---------------------------------------------------------------------------------------------------+
-|  [Clinical Inpatient Data]  -->  [Data Pre-Processing]     -->  [Feature Scaling & Encoding]      |
-|  - Demographic Indicators        - Missing Value Handling        - StandardScaler (Numericals)    |
-|  - Prior Hospitalizations        - Categorical Verification      - One-Hot Encoding (36 Features) |
-|  - Diagnostic ICD-10 Codes       - 80/20 Stratified Split        - Leakage Prevention Protocol    |
-+---------------------------------------------------------------------------------------------------+
-                                                  |
-                                                  v
-+---------------------------------------------------------------------------------------------------+
-|                           MODEL TRAINING & ENSEMBLE BENCHMARK SUITE                               |
-|  +------------------------+  +-----------------------+  +---------------------------------------+ |
-|  | Logistic Regression    |  | CART Decision Tree    |  | Random Forest (120 Trees, Bagging)    | |
-|  | (L2 Regularized Base)  |  | (Max Depth = 6, CART) |  | (De-correlated Feature Subsets)      | |
-|  +------------------------+  +-----------------------+  +---------------------------------------+ |
-|                                                 |                                                 |
-|                                                 v                                                 |
-|                   +-----------------------------------------------------------+                   |
-|                   | Gradient Boosting Classifier (Production Selected)        |                   |
-|                   | (120 Estimators, Learning Rate = 0.1, Max Depth = 4)      |                   |
-|                   +-----------------------------------------------------------+                   |
-+---------------------------------------------------------------------------------------------------+
-                                                  |
-                                                  v
-+---------------------------------------------------------------------------------------------------+
-|                           SERIALIZED INFERENCE & INTEGRATED CDSS ENGINE                           |
-|  +-------------------------------+  +-------------------------------+  +------------------------+ |
-|  | 30-Day Readmission Risk Gauge |  | Hemodynamic Vitals Telemetry  |  | Clinical Report NLP    | |
-|  | - Probabilistic Score (0-100%)|  | - Continuous 5-Stream Monitor |  | - PDF Text Extraction  | |
-|  | - Risk Band (Low / Mod / High)|  | - Automated Threshold Flags   |  | - Biomarker Validation | |
-|  | - Feature Attribution Summary |  | - Longitudinal Area Charts    |  | - Layman Translation  | |
-|  +-------------------------------+  +-------------------------------+  +------------------------+ |
-+---------------------------------------------------------------------------------------------------+
-```
-*Fig. 1. Complete System Architectural Flow Diagram of MEDPULSE AI*
+The end-to-end operational methodology of MEDPULSE AI encompasses data pre-processing, ensemble model induction, deterministic ESI acuity scoring, continuous physiological telemetry surveillance, and biomedical NLP document processing.
 
 ### A. Data Pre-Processing & Feature Pipeline
-Data preparation is critical to ensure that patient records derived from the clinical benchmark ($N = 10,000$) are transformed into normalized numerical vectors without introducing data leakage.
-
-1. **Missing Value & Category Strategy**: Unmeasured laboratory parameters (such as `glucose_test` or `a1c_test`) are preserved as explicit discrete clinical categories (`None`, `Normal`, `High`) rather than imputed, as the absence of a test is itself an informative clinical signal.
+Data preparation is critical to ensure that patient records derived from the clinical benchmark ($N = 10,000$) are transformed into normalized numerical vectors without introducing data leakage:
+1. **Missing Value Strategy**: Unmeasured laboratory parameters (such as `glucose_test` or `a1c_test`) are preserved as explicit discrete clinical categories (`None`, `Normal`, `High`) rather than imputed, as omission of a diagnostic test is an informative clinical indicator.
 2. **Stratified Partitioning**: The 10,000-sample dataset is split into an $80\%$ training cohort ($N = 8,000$) and a $20\%$ held-out evaluation cohort ($N = 2,000$). Stratification on the target label `readmitted_30d` preserves identical class ratios across splits.
-3. **Feature Normalization**: Numerical indicators (`time_in_hospital`, `num_lab_procedures`, `num_procedures`, `num_medications`, `number_outpatient`, `number_emergency`, `number_inpatient`, `comorbidity_score`) are standardized using `StandardScaler` fitted strictly on the training partition:
+3. **Feature Normalization**: Numerical indicators are standardized using `StandardScaler` fitted strictly on the training partition:
    $$z = \frac{x - \mu_{\text{train}}}{\sigma_{\text{train}}} \quad (1)$$
-   The resulting scaling parameters ($\mu_{\text{train}}, \sigma_{\text{train}}$) are serialized into `preprocessor.joblib` for identical runtime transformation.
 4. **Categorical Dummy Encoding**: Multi-class nominal indicators (`age_group`, `gender`, `admission_type`, `primary_diagnosis`, `glucose_test`, `a1c_test`) are expanded via one-hot encoding, producing a structured feature space of $D = 36$ continuous and binary inputs per patient.
 
 ### B. Model Architecture Design & Mathematical Formulation
@@ -147,16 +109,43 @@ Four supervised classification architectures were formulated, tuned, and trained
    $$r_{im} = -\left[ \frac{\partial L(y_i, F(\mathbf{x}_i))}{\partial F(\mathbf{x}_i)} \right]_{F = F_{m-1}} = y_i - \frac{1}{1 + \exp(-F_{m-1}(\mathbf{x}_i))} \quad (8)$$
    and $\nu = 0.1$ is the shrinkage rate enforcing controlled gradient steps.
 
+![Fig. 3. Model Training Pipeline](figures/fig9_model_training_pipeline.png)
+*Fig. 3. Machine Learning Model Training, 5-Fold Cross Validation, and Serialization Pipeline*
+
 ### C. Emergency Severity Index (ESI) Acuity Scoring Engine
 To complement statistical readmission prediction with deterministic clinical urgency, an algorithmic ESI triage engine calculates an objective **Clinical Acuity Score ($S_{\text{acuity}} \in [0, 100]$)**:
 $$S_{\text{acuity}} = \min\left(100, \, \left[ \sum_{i=1}^k w_i \right] \times 2.8 \times \left(\frac{\text{Sev}}{10} \times 1.5\right) \times \alpha_{\text{age}} \times \beta_{\text{comorb}} \times \gamma_{\text{dur}} \right) \quad (9)$$
 where $w_i$ represents the clinical weight of symptom $i$, $\text{Sev} \in [1, 10]$ is the patient-rated pain/intensity score, $\alpha_{\text{age}}$ is the vulnerability multiplier ($1.25$ for age $\ge 65$ or $\le 5$), $\beta_{\text{comorb}} = 1.0 + 0.15 \times |\text{Comorbidities}|$, and $\gamma_{\text{dur}}$ reflects temporal chronicity.
 
-### D. Novelty of this Work
-Unlike existing isolated research models, MEDPULSE AI achieves algorithmic and architectural novelty by:
-1. Synthesizing sequential boosting predictions with immediate feature-level risk factor decomposition (e.g., explaining risk as driven by 2 prior inpatient admissions and high Charlson index).
-2. Tightly coupling machine learning forecasts with continuous 5-stream vital signs telemetry that automatically detects hemodynamic emergencies.
-3. Incorporating in-memory biomedical text NLP parsing that validates semi-structured diagnostic laboratory PDF reports and translates Latin terminology for improved post-discharge compliance.
+![Fig. 4. Symptom Triage Flow](figures/fig4_symptom_triage_flow.png)
+*Fig. 4. AI Symptom Analysis and Emergency Severity Index (ESI) Triage Workflow*
+
+### D. ML Readmission Prediction Pipeline
+The readmission inference pipeline transforms real-time clinical parameters into continuous probabilistic predictions. The serialized preprocessor scales numerical variables and dummy-encodes categorical variables before passing the 36-dimensional vector to the Gradient Boosting model.
+
+![Fig. 5. ML Prediction Pipeline](figures/fig5_ml_prediction_pipeline.png)
+*Fig. 5. ML Readmission Prediction Pipeline and Clinical Decision-Support Workflow*
+
+### E. Biomedical Report NLP Parsing & Translation
+The biomedical document engine accepts uploaded laboratory PDF reports up to 10 MB in size. PyPDF extracts raw text streams in memory without writing patient documents to persistent storage. Regular expressions identify 9 essential blood biomarkers and map them against reference physiological ranges, generating patient-friendly layman descriptions.
+
+![Fig. 6. Report NLP Pipeline](figures/fig6_report_nlp_pipeline.png)
+*Fig. 6. Laboratory PDF Report Upload, Biomedical NLP Parsing, and Plain-English Translation*
+
+### F. Continuous Hemodynamic Vitals Telemetry
+Bedside vital signs streams are continuously monitored against clinical thresholds. Out-of-range deviations trigger immediate automated clinical flags for Tachycardia, Bradycardia, Stage 2 Hypertension, Hypertensive Crisis, and Hypoxemia.
+
+![Fig. 7. Vitals Telemetry Flow](figures/fig7_vitals_telemetry_flow.png)
+*Fig. 7. Continuous Hemodynamic Vitals Telemetry Surveillance and Clinical Anomaly Engine*
+
+### G. Database Architecture & User Authentication
+Data persistence is managed via SQLAlchemy 2.0 ORM with asynchronous connection pooling. Relational tables store users, patients, vitals streams, prediction logs, and medical report findings. User authentication implements salted PBKDF2 SHA-256 password hashing and HS256 JWT tokens.
+
+![Fig. 8. Auth Workflow](figures/fig3_auth_workflow.png)
+*Fig. 8. Secure User Authentication, Password Hashing, and JWT Authorization Flow*
+
+![Fig. 9. Database ER Schema](figures/fig8_database_er_flow.png)
+*Fig. 9. Relational Database Entity-Relationship (ER) Schema and Interaction Flow*
 
 ---
 
@@ -173,30 +162,24 @@ Table I presents the confusion matrix for the production Gradient Boosting archi
 | **Actual Readmitted (1)** | **107 (FN)** | **1,246 (TP)** | 1,353 | **92.09% (Sensitivity)** |
 | **Predicted Total** | 513 | 1,487 | 2,000 | Precision = 83.79% |
 
+![Fig. 10. Confusion Matrices](figures/fig11_confusion_matrices.png)
+*Fig. 10. Multi-Panel Confusion Matrices Across Evaluated Readmission Models (N = 2,000)*
+
 In acute hospital readmission management, **False Negatives represent the most severe clinical failure mode**—a high-risk patient incorrectly classified as safe is discharged without supportive intervention, leading to acute post-discharge deterioration. The Gradient Boosting model achieved a superior **Recall of 92.09%**, capturing 1,246 out of 1,353 readmissions while incurring only 107 false negatives.
 
 #### TABLE II. CLASSIFICATION AND BENCHMARK COMPARISON TABLE
 | Evaluated Algorithm | Accuracy (%) | Precision (%) | Recall / Sensitivity (%) | F1-Score (%) | ROC-AUC |
-| :--- | :---: | :---: | :---: | :---: | :---: |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Decision Tree (CART, Depth=6)** | 67.55 | 84.99 | 63.19 | 72.49 | 0.7744 |
 | **Random Forest (120 Trees)** | 80.40 | 89.03 | 81.01 | 84.83 | 0.8808 |
 | **Logistic Regression (L2 Base)** | 81.65 | **91.22** | 80.64 | 85.60 | **0.9075** |
 | **Proposed Gradient Boosting Model** | **82.60** | 83.79 | **92.09** | **0.8775** | **0.9007** |
 
-```
-                       MODEL ROC-AUC DISCRIMINATION COMPARISON
-  1.00 +-----------------------------------------------------------------------+
-       |                                                    [0.9075]  [0.9007] |
-  0.90 |                                          [0.8808]    ████      ████   |
-       |                                            ████      ████      ████   |
-  0.80 |                        [0.7744]            ████      ████      ████   |
-       |                          ████              ████      ████      ████   |
-  0.70 |                          ████              ████      ████      ████   |
-       +-----------------------------------------------------------------------+
-                               Decision Tree   Random Forest  Logistic  Gradient
-                                   (CART)        (Ensemble)   Regression Boosting
-```
-*Fig. 2. Comparative ROC-AUC Discrimination Across Supervised Architectures*
+![Fig. 11. Model Comparison Benchmark](figures/fig10_model_comparison_benchmark.png)
+*Fig. 11. Benchmark Comparison of Machine Learning Classifiers for 30-Day Readmission*
+
+![Fig. 12. ROC Curves](figures/fig12_roc_curves.png)
+*Fig. 12. Receiver Operating Characteristic (ROC) Discrimination Curves on Held-Out Test Split (N = 2,000)*
 
 ### B. Global Feature Importance Analysis
 Table III provides the global Gini feature importance rankings extracted from the trained Gradient Boosting ensemble.
@@ -215,10 +198,16 @@ Table III provides the global Gini feature importance rankings extracted from th
 | 9 | `primary_diagnosis_Circulatory` | Cardiovascular disease etiology (CHF / CAD) | 4.42% |
 | 10 | `num_lab_procedures` | Total diagnostic laboratory test intensity | 3.80% |
 
+![Fig. 13. Feature Importance](figures/fig13_feature_importance.png)
+*Fig. 13. Top 10 Clinical Predictor Attributions in Gradient Boosting Model*
+
 ### C. Hemodynamic Telemetry & Out-of-Range Anomaly Results
 The continuous surveillance engine demonstrated 100% detection accuracy on simulated bedside hemodynamic profiles, triggering immediate automated clinical flags:
 - **Tachycardia & Hypertensive Crisis**: Detected on Patient MP-90214 ($\text{HR} = 128\text{ bpm}$, $\text{BP} = 172/104\text{ mmHg}$), triggering immediate risk status escalation.
 - **Severe Hypoxemia**: Successfully flagged on respiratory profiles dropping below the $90.0\%$ threshold ($\text{SpO}_2 = 89.5\%$).
+
+![Fig. 14. Hemodynamic Telemetry](figures/fig14_hemodynamic_telemetry.png)
+*Fig. 14. Multi-Stream Bedside Hemodynamic Telemetry Surveillance with Automated Out-of-Range Flags*
 
 ### D. Software Quality Assurance & Verification
 1. **Pytest Automated Verification**: All 14 automated unit and integration tests covering authentication, patient management, vitals telemetry, ML predictions, and PDF report parsing passed with zero failures (`14 passed in 0.85s`).
@@ -253,7 +242,7 @@ Future research will focus on:
 9. K. B. Kancharagunta, A. Marapatla, H. Manchala, et al., "Clinical outcome estimation: A comparative study of neural networks and gradient boosted trees in medical datasets," *IEEE Transactions on Biomedical Engineering*, vol. 71, no. 4, pp. 1120–1131, Apr. 2024.
 10. R. Pradhan, R. S. Aygun, M. Maskey, et al., "Multi-channel tabular feature extraction and predictive risk estimation using gradient boosting," *IEEE Transactions on Knowledge and Data Engineering*, vol. 36, no. 3, pp. 842–854, Mar. 2024.
 11. K. Sattar et al., "Longitudinal clinical telemetry prediction using spatio-temporal data fusion," *IEEE Access*, vol. 13, pp. 70095–70104, 2025.
-12. C. -J. Zhang, M. -S. Chen, L. -M. Ma, and X. -Q. Lu, "Clinical decision support and risk stratification combined with biomedical document parsing," *IEEE Journal of Biomedical and Health Informatics*, vol. 28, no. 5, pp. 2711–2725, May 2025.
+12. C. -J. Zhang, M. -S. Chen, L. -M. Ma, and X. -Q. Lu, "Clinical decision support and risk stratification combined with biomedical document parsing," *IEEE Journal Biomedical and Health Informatics*, vol. 28, no. 5, pp. 2711–2725, May 2025.
 13. D. Gupta and M. P. Arthur, "Ensemble learning models for patient readmission prediction using heterogeneous clinical indicators," *Healthcare Analytics Rev.*, vol. 14, no. 1, pp. 1–14, Mar. 2025.
 14. P. Sahu, S. Kumar Mohapatra, and P. Kumar Sarangi, "Exploration of Machine Learning Techniques for Predictive Health Analytics in India," in *2022 2nd International Conference on Advance Computing and Innovative Technologies in Engineering (ICACITE)*, Greater Noida, India, 2022, pp. 1527–1530.
 15. P. Sahu, S. Kumar, R. Ahuja, and A. Kaur, "Investigation of Neural Network Models for Physiological Telemetry Surveillance," in *2021 9th International Conference on Reliability, Infocom Technologies and Optimization (ICRITO)*, Noida, India, 2021, pp. 1–5.
